@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مامور ۲۶: قرارداد خاموش (نسخه اولترا 3D) | AGENT 26 ULTRA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #03050a;
+      font-family: 'Vazirmatn', sans-serif;
+      color: #f8fafc;
+    }
+    #gameContainer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(9, 13, 24, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+    .action-btn {
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+    .action-btn:active, .action-btn.active {
+      transform: scale(0.92);
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.25);
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.45);
+    }
+    .fire-btn {
+      background: radial-gradient(circle at 30% 30%, #ef4444, #7f1d1d);
+      border: 3px solid #fca5a5;
+      box-shadow: 0 0 32px rgba(239, 68, 68, 0.7), inset 0 2px 10px rgba(255, 255, 255, 0.4);
+      transition: transform 0.07s ease, box-shadow 0.1s ease;
+      cursor: pointer;
+    }
+    .fire-btn:active {
+      transform: scale(0.89);
+      box-shadow: 0 0 46px rgba(239, 68, 68, 1);
+    }
+    .mission-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    .mission-grid::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+    }
+    .mission-grid::-webkit-scrollbar-thumb {
+      background: #eab308;
+      border-radius: 8px;
+    }
+    @keyframes pulseDanger {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.95); }
+      50% { border-color: rgba(239, 68, 68, 0.2); }
+    }
+    .alert-border {
+      animation: pulseDanger 0.85s infinite;
+    }
+    .item-card {
+      transition: all 0.16s ease;
+    }
+    .item-card.selected {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.18);
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- بوم سه‌بعدی WebGL -->
+  <div id="gameContainer"></div>
+
+  <!-- نشانگر دوربین اسنایپ (Sniper Scope 4X Overlay) -->
+  <div id="scopeOverlay" class="hidden fixed inset-0 pointer-events-none z-10 flex items-center justify-center">
+    <div class="w-full h-full relative flex items-center justify-center" style="background: radial-gradient(circle, transparent 24%, rgba(0,0,0,0.9) 52%);">
+      <div class="w-[72vmin] h-[72vmin] rounded-full border-2 border-red-500/80 relative flex items-center justify-center shadow-[inset_0_0_40px_rgba(0,0,0,0.9)]">
+        <div class="absolute inset-x-0 h-[1px] bg-red-500/65"></div>
+        <div class="absolute inset-y-0 w-[1px] bg-red-500/65"></div>
+        <!-- خط‌کش بالستیک دوربین -->
+        <div class="absolute w-16 h-[1px] bg-red-400/70 translate-y-6"></div>
+        <div class="absolute w-10 h-[1px] bg-red-400/70 translate-y-12"></div>
+        <div class="absolute w-6 h-[1px] bg-red-400/70 translate-y-18"></div>
+        <div class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_14px_#ef4444]"></div>
+        <span class="absolute bottom-7 text-[11px] font-mono text-red-400 bg-black/80 px-2.5 py-0.5 rounded border border-red-500/40">MK-26 OPTIC 4X • SILENCED</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- رابط کاربری حین بازی (HUD) -->
+  <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-4">
+    
+    <!-- نوار وضعیت بالا -->
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <!-- کارت وضعیت مامور ۲۶ -->
+      <div class="glass-panel rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 pointer-events-auto border-r-4 border-yellow-400">
+        <div class="relative w-12 h-12 rounded-xl bg-slate-900 border border-slate-600 flex items-center justify-center shrink-0 overflow-hidden">
+          <svg viewBox="0 0 64 64" class="w-11 h-11">
+            <rect x="18" y="8" width="28" height="26" rx="6" fill="#f1c6a7"/>
+            <rect x="20" y="16" width="10" height="6" rx="1.5" fill="#090d16"/>
+            <rect x="34" y="16" width="10" height="6" rx="1.5" fill="#090d16"/>
+            <text x="41" y="14" font-size="6.5" font-weight="bold" fill="#0f172a">26</text>
+            <path d="M12 36 L52 36 L56 62 L8 62 Z" fill="#ffffff"/>
+            <polygon points="32,36 28,42 32,58 36,42" fill="#eab308"/>
+          </svg>
+          <span id="crouchTag" class="hidden absolute bottom-0 inset-x-0 bg-emerald-600 text-[9px] text-center font-bold">نشسته</span>
+        </div>
+
+        <div class="min-w-[145px] sm:min-w-[180px]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-sm text-yellow-400">مامور ۲۶</span>
+            <span id="missionBadge" class="text-[11px] bg-slate-800 px-2 py-0.5 rounded-full text-slate-300 border border-slate-700">مرحله ۱ / ۳۵</span>
+          </div>
+          <!-- نوار سلامتی -->
+          <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden mt-1.5 border border-slate-700">
+            <div id="hpBar" class="h-full bg-gradient-to-l from-emerald-400 to-emerald-600 transition-all duration-150" style="width: 100%;"></div>
+          </div>
+          <!-- پوشش و وسیله فعال -->
+          <div class="flex items-center justify-between mt-1.5 text-[10px] sm:text-[11px] gap-2">
+            <span id="disguiseLabel" class="font-bold text-white bg-slate-800 px-1.5 py-0.5 rounded border border-slate-600 truncate">کت سفید ۲۶</span>
+            <span id="activeEquipLabel" class="font-bold text-yellow-300 bg-yellow-950/60 px-1.5 py-0.5 rounded border border-yellow-500/40 truncate">🎯 اسنایپ MK-26</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- وضعیت مخفی‌کاری و تعداد خلافکارها -->
+      <div class="flex flex-col items-center gap-1.5">
+        <div id="stealthBox" class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2 border border-emerald-500/40">
+          <span id="stealthDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="stealthText" class="text-xs sm:text-sm font-bold text-emerald-300">وضعیت: کاملاً مخفی</span>
+        </div>
+        <div class="glass-panel rounded-xl px-3.5 py-1 flex items-center gap-3 text-xs sm:text-sm">
+          <span class="text-slate-300">خلافکارها: <strong id="targetsLeft" class="text-red-400 text-base">۱</strong></span>
+          <span class="text-slate-600">|</span>
+          <span class="text-slate-300">مهمات/تعداد: <strong id="ammoCount" class="text-yellow-400">۵ / ۵</strong></span>
+        </div>
+      </div>
+
+      <!-- رادار مینی‌مپ + دکمه منو لوازم، مراحل و صدا -->
+      <div class="flex items-start gap-2 pointer-events-auto">
+        <canvas id="radarCanvas" width="106" height="106" class="rounded-2xl border-2 border-slate-700 bg-slate-950/90 shadow-lg hidden sm:block"></canvas>
+        <div class="flex flex-col gap-1.5">
+          <button id="btnInventoryTop" class="glass-panel hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-black text-amber-300 border border-amber-400/50 shadow-md">🎒 لوازم [I]</button>
+          <div class="flex gap-1.5">
+            <button id="btnPause" class="glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-200 border border-slate-700">مراحل</button>
+            <button id="btnMute" class="glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs border border-slate-700">🔊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- پیام راهنمای تعامل -->
+    <div id="contextPrompt" class="hidden self-center glass-panel border-yellow-400/80 border-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-yellow-300 shadow-xl">
+      فشار دادن [F] برای باز کردن قفل
+    </div>
+
+    <!-- نوار ابزار سریع پایین صفحه (Quick Equip Bar) -->
+    <div class="hidden md:flex self-center pointer-events-auto glass-panel rounded-2xl p-1.5 gap-1.5 border border-slate-700/80 mb-1" id="quickSlotBar">
+      <!-- با جاوااسکریپت پر می‌شود -->
+    </div>
+
+    <!-- بخش کنترل‌های همیشه در دسترس (موبایل + کامپیوتر) -->
+    <div class="relative w-full h-44 sm:h-48 pointer-events-none">
+      
+      <!-- جوی‌استیک حرکت (پایین چپ) -->
+      <div id="moveStickZone" class="pointer-events-auto absolute bottom-2 left-2 sm:left-4 w-32 h-32 rounded-full bg-slate-900/60 border-2 border-white/25 flex items-center justify-center shadow-2xl">
+        <div id="moveStickKnob" class="w-14 h-14 rounded-full bg-white/30 border-2 border-yellow-400 shadow-lg flex items-center justify-center text-xs font-bold text-yellow-300">حرکت</div>
+      </div>
+
+      <!-- راهنمای دکمه‌های کیبورد -->
+      <div class="hidden xl:flex flex-col items-center gap-1 absolute bottom-2 left-1/2 -translate-x-1/2 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 border border-slate-800">
+        <div class="flex gap-3">
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-yellow-400">WASD</kbd> حرکت</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-red-400">Space / کلیک</kbd> استفاده / شلیک</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-amber-300 font-bold">I</kbd> منوی لوازم</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-red-400 font-bold">U</kbd> دید ویژه</span>
+        </div>
+        <div class="flex gap-3 text-slate-400">
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-400">C</kbd> نشستن</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-amber-400">E</kbd> تغییر لباس</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-sky-300">F</kbd> لاک‌پیک قفل</span>
+          <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">Z / کلیک راست</kbd> زوم</span>
+        </div>
+      </div>
+
+      <!-- دکمه بزرگ شلیک/استفاده + دکمه‌های مهارت و منو لوازم در پایین راست -->
+      <div class="pointer-events-auto absolute bottom-2 right-2 sm:right-4 flex items-end gap-2 sm:gap-3">
+        
+        <!-- ستون دکمه‌های تاکتیکی (نشستن، تغییر لباس، لاک‌پیک، منو لوازم) -->
+        <div class="flex flex-col gap-2">
+          <div class="flex gap-2">
+            <button id="btnCrouch" title="نشستن و مخفی‌کاری (C)" class="action-btn w-13 h-13 p-2 rounded-2xl flex flex-col items-center justify-center">
+              <span class="text-base">🧎</span>
+              <span class="text-[10px] font-bold">نشستن</span>
+            </button>
+            <button id="btnDisguise" title="تغییر لباس با جسد (E)" class="action-btn w-13 h-13 p-2 rounded-2xl flex flex-col items-center justify-center border-amber-400/50">
+              <span class="text-base">👔</span>
+              <span class="text-[10px] font-bold">لباس [E]</span>
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnLockpick" title="باز کردن قفل با لاک‌پیک (F)" class="action-btn w-13 h-13 p-2 rounded-2xl flex flex-col items-center justify-center border-sky-400/50">
+              <span class="text-base">🔓</span>
+              <span class="text-[10px] font-bold">قفل [F]</span>
+            </button>
+            <button id="btnInventory" title="منوی لوازم و تجهیزات (I)" class="action-btn w-13 h-13 p-2 rounded-2xl flex flex-col items-center justify-center border-yellow-400/70 bg-yellow-950/40">
+              <span class="text-base">🎒</span>
+              <span class="text-[10px] font-black text-yellow-300">لوازم [I]</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ستون دید ویژه U + زوم اسنایپ + دکمه بزرگ قرمز شلیک/اجرا -->
+        <div class="flex flex-col items-center gap-2">
+          <div class="flex gap-2">
+            <button id="btnInstinct" title="دید ویژه X-Ray (کلید U)" class="action-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-red-500/80">
+              <span class="text-lg font-black text-red-400 leading-none">U</span>
+              <span class="text-[9px] font-bold text-slate-200 mt-0.5">دید ویژه</span>
+            </button>
+            <button id="btnScope" title="زوم دوربین اسنایپ (Z)" class="action-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-yellow-400/60">
+              <span class="text-lg leading-none">🔭</span>
+              <span class="text-[9px] font-bold text-yellow-300 mt-0.5">زوم 4X</span>
+            </button>
+          </div>
+
+          <!-- دکمه بزرگ شلیک / استفاده از وسیله -->
+          <button id="btnFire" class="fire-btn w-28 h-20 sm:w-32 sm:h-22 rounded-3xl flex flex-col items-center justify-center text-white">
+            <span id="fireBtnIcon" class="text-2xl sm:text-3xl leading-none">🎯</span>
+            <span id="fireBtnText" class="text-sm sm:text-base font-black tracking-wide mt-1">شلیک</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- منوی لوازم و تجهیزات تاکتیکی مامور ۲۶ (Inventory Modal) -->
+  <div id="inventoryModal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-2xl w-full border-2 border-yellow-400/50">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🎒</span>
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-yellow-400">کیف لوازم و تجهیزات مامور ۲۶</h3>
+            <p class="text-xs text-slate-400">سلاح یا ابزار تاکتیکی مورد نظر را برای عملیات انتخاب کنید</p>
+          </div>
+        </div>
+        <button id="btnCloseInventory" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-600">بستن ✕</button>
+      </div>
+
+      <div id="inventoryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <!-- کارت‌های لوازم با جاوااسکریپت ساخته می‌شوند -->
+      </div>
+
+      <div class="flex items-center justify-between bg-slate-900/90 rounded-2xl p-3 border border-slate-800 text-xs text-slate-300">
+        <span>💡 نکته: سکه حواس نگهبان‌ها را پرت می‌کند و نارنجک دودزا دید آن‌ها را کور می‌کند!</span>
+        <button id="btnReloadInInv" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black px-3 py-1.5 rounded-xl shrink-0">
+          🔄 پر کردن خشاب [R]
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مینی‌گیم باز کردن قفل درها (Lockpick) -->
+  <div id="lockpickModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-6 max-w-sm w-full text-center border-2 border-yellow-400/60">
+      <div class="text-3xl mb-2">🔐</div>
+      <h3 class="text-xl font-black text-yellow-400 mb-1">باز کردن قفل با لاک‌پیک</h3>
+      <p id="lockpickHint" class="text-xs text-slate-300 mb-4">وقتی نشانگر زرد روی ناحیه سبز قرار گرفت، دکمه زیر یا Space را بزنید!</p>
+      
+      <div id="lockPinsDisplay" class="flex justify-center gap-2 mb-4"></div>
+
+      <div class="relative w-full h-9 bg-slate-900 rounded-xl overflow-hidden border border-slate-600 mb-5">
+        <div id="lockSweetSpot" class="absolute top-0 bottom-0 bg-emerald-500/80 border-x-2 border-emerald-300" style="left: 40%; width: 22%;"></div>
+        <div id="lockNeedle" class="absolute top-0 bottom-0 w-2 bg-yellow-400 shadow-[0_0_12px_#facc15]" style="left: 0%;"></div>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btnLockAction" class="flex-1 bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-3 rounded-xl text-sm transition">
+          باز کردن پین!
+        </button>
+        <button id="btnLockCancel" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded-xl text-sm">
+          انصراف
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- منوی اصلی و انتخاب ۳۵ ماموریت -->
+  <div id="mainMenu" class="fixed inset-0 z-30 bg-slate-950/92 flex items-center justify-center p-3 sm:p-6">
+    <div class="glass-panel rounded-3xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden border border-slate-700/80">
+      
+      <div class="p-4 sm:p-6 bg-gradient-to-l from-slate-900 via-slate-900 to-yellow-950/35 border-b border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950 border-2 border-yellow-400 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(250,204,21,0.35)]">
+            <svg viewBox="0 0 80 80" class="w-16 h-16">
+              <rect x="22" y="10" width="36" height="32" rx="7" fill="#f1c6a7"/>
+              <rect x="25" y="20" width="13" height="7" rx="2" fill="#090d16"/>
+              <rect x="42" y="20" width="13" height="7" rx="2" fill="#090d16"/>
+              <line x1="38" y1="22" x2="42" y2="22" stroke="#090d16" stroke-width="2.5"/>
+              <text x="51" y="17" font-size="8" font-weight="900" fill="#0f172a">26</text>
+              <path d="M14 45 L66 45 L72 78 L8 78 Z" fill="#ffffff"/>
+              <polygon points="40,45 35,52 40,74 45,52" fill="#eab308"/>
+              <rect x="10" y="56" width="60" height="5" rx="2" fill="#1e293b"/>
+              <rect x="30" y="51" width="16" height="4" rx="1" fill="#0f172a"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="bg-yellow-400 text-slate-950 text-[11px] font-black px-2 py-0.5 rounded">ULTRA 3D GRAPHICS</span>
+              <span class="text-xs text-slate-400">نورپردازی سینمایی • منوی لوازم • ۳۵ ماموریت</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">مامور ۲۶: <span class="text-yellow-400">قرارداد خاموش</span></h1>
+            <p class="text-xs text-slate-400 mt-1">اسنایپ MK-26 • کلت بی‌صدا • سکه پرتابی • نارنجک دودزا • دید ویژه U</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:items-end gap-2 w-full sm:w-auto">
+          <button id="btnContinueMission" class="w-full sm:w-auto bg-gradient-to-l from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 font-black px-6 py-3 rounded-2xl text-sm sm:text-base shadow-lg transition">
+            ▶ شروع ماموریت (<span id="nextMissionNum">۱</span>)
+          </button>
+          <div class="text-[11px] text-slate-400 text-center sm:text-left">
+            پیشرفت شما: <strong id="progressText" class="text-emerald-400">۱ از ۳۵</strong> ماموریت باز شده
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto mission-grid flex-1">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-200">انتخاب پرونده ماموریت (۳۵ عملیات سه‌بعدی)</h2>
+          <button id="btnUnlockAll" class="text-[11px] text-slate-400 hover:text-yellow-400 underline">باز کردن همه ۳۵ مرحله</button>
+        </div>
+        <div id="missionsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- صفحه پایان ماموریت -->
+  <div id="endModal" class="hidden fixed inset-0 z-40 bg-black/85 flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center border-2 border-slate-700">
+      <div id="endIcon" class="text-5xl mb-3">🏆</div>
+      <h2 id="endTitle" class="text-2xl font-black text-yellow-400 mb-2">قرارداد تکمیل شد!</h2>
+      <p id="endSubtitle" class="text-sm text-slate-300 mb-5">تمام خلافکارها بدون ردپا حذف شدند.</p>
+      
+      <div class="bg-slate-900/90 rounded-2xl p-4 mb-6 border border-slate-800 text-right space-y-2 text-xs sm:text-sm">
+        <div class="flex justify-between"><span class="text-slate-400">رتبه عملیات:</span><strong id="endRank" class="text-emerald-400">قاتل خاموش</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">اهداف حذف شده:</span><strong id="endTargets" class="text-white">۲ / ۲</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">تعداد هشدارها:</span><strong id="endAlerts" class="text-amber-400">۰ بار</strong></div>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btnNextMission" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black py-3 rounded-xl text-sm transition">
+          ماموریت بعدی ◀
+        </button>
+        <button id="btnRetryMission" class="px-4 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm">
+          تکرار
+        </button>
+        <button id="btnBackToMenu" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded-xl text-sm">
+          منو
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * AGENT 26: SILENT CONTRACT - ULTRA 3D EDITION (Three.js)
+ * گرافیک ارتقایافته، شخصیت‌های پرجزئیات، منوی لوازم تاکتیکی و ۳۵ ماموریت
+ * ============================================================================
+ */
+
+// --- ۱. موتور صوتی پیشرفته (Web Audio API) ---
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  play(type) {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    if (type === 'sniper') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.22);
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } else if (type === 'pistol') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.11);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === 'coin') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2400, now);
+      osc.frequency.setValueAtTime(3200, now + 0.05);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (type === 'smoke') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.linearRampToValueAtTime(60, now + 0.45);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    } else if (type === 'heal') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.linearRampToValueAtTime(780, now + 0.24);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === 'enemyShot') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(310, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === 'instinct') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(170, now);
+      osc.frequency.exponentialRampToValueAtTime(510, now + 0.26);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (type === 'click') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(850, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.06);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (type === 'disguise') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(290, now);
+      osc.frequency.linearRampToValueAtTime(560, now + 0.18);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === 'alert') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(710, now + 0.1);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === 'killTarget') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.1);
+      osc.frequency.setValueAtTime(783.99, now + 0.2);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.start(now);
+      osc.stop(now + 0.42);
+    }
+  }
+}
+const sfx = new SoundFX();
+
+// --- ۲. تعریف لوازم و تجهیزات مامور ۲۶ (Equipment System) ---
+const EQUIPMENT_DEFS = [
+  {
+    id: 'sniper',
+    name: 'اسنایپ صداخفه‌کن‌دار MK-26',
+    shortName: 'اسنایپ MK-26',
+    icon: '🎯',
+    actionText: 'شلیک اسنایپ',
+    desc: 'تک‌تیرانداز دقیق با صداخفه‌کن و لیزر قرمز، مرگبار در یک شلیک از راه دور.',
+    type: 'weapon',
+    infinite: false
+  },
+  {
+    id: 'pistol',
+    name: 'کلت بی‌صدا Silverball-26',
+    shortName: 'کلت بی‌صدا',
+    icon: '🔫',
+    actionText: 'شلیک کلت',
+    desc: 'تپانچه سبک و سریع برای درگیری‌های نزدیک و بی‌صدا.',
+    type: 'weapon',
+    infinite: false
+  },
+  {
+    id: 'coin',
+    name: 'سکه طلایی پرتابی',
+    shortName: 'سکه پرتابی',
+    icon: '🪙',
+    actionText: 'پرتاب سکه',
+    desc: 'پرتاب سکه به جلو؛ نگهبان‌های نزدیک با شنیدن صدا به سمت سکه می‌روند.',
+    type: 'gadget'
+  },
+  {
+    id: 'smoke',
+    name: 'نارنجک دودزا تاکتیکی',
+    shortName: 'نارنجک دودزا',
+    icon: '💨',
+    actionText: 'پرتاب دودزا',
+    desc: 'ایجاد ابر دود غلیظ که دید نگهبان‌ها را کاملاً مسدود می‌کند.',
+    type: 'gadget'
+  },
+  {
+    id: 'medkit',
+    name: 'سرنگ آدرنالین و کمک‌های اولیه',
+    shortName: 'بسته درمان',
+    icon: '💉',
+    actionText: 'تزریق درمان',
+    desc: 'بازیابی فوری ۶۵ واحد از سلامتی مامور ۲۶.',
+    type: 'consumable'
+  },
+  {
+    id: 'lockpick_pro',
+    name: 'لاک‌پیک الکترونیکی پیشرفته',
+    shortName: 'لاک‌پیک حرفه‌ای',
+    icon: '🗝️',
+    actionText: 'قفل‌شکنی آسان',
+    desc: 'ناحیه سبز باز کردن قفل را ۲ برابر بزرگ‌تر و سریع‌تر می‌کند.',
+    type: 'passive'
+  }
+];
+
+let inventoryState = {
+  activeId: 'sniper',
+  sniperAmmo: 6,
+  sniperMax: 6,
+  pistolAmmo: 12,
+  pistolMax: 12,
+  coins: 4,
+  smokes: 2,
+  medkits: 2,
+  hasProLockpick: true
+};
+
+// --- ۳. تعریف ۳۵ ماموریت با تم‌های لوکس ---
+const THEMES = [
+  { name: "عمارت ساحلی مونت‌کارلو", sky: 0x070d19, floorA: 0x1e293b, floorB: 0x172030, wall: 0x475569, trim: 0xeab308 },
+  { name: "هتل مجلل رویال پالاس", sky: 0x130c1a, floorA: 0x2b1e38, floorB: 0x21162b, wall: 0x58426e, trim: 0xfacc15 },
+  { name: "بندر شبانه کانتینری", sky: 0x071218, floorA: 0x162936, floorB: 0x10202b, wall: 0x2b506b, trim: 0x38bdf8 },
+  { name: "برج مالی الماس", sky: 0x09111c, floorA: 0x1d2b3d, floorB: 0x15202e, wall: 0x3b5273, trim: 0x60a5fa },
+  { name: "قلعه کارتل جنوبی", sky: 0x170f08, floorA: 0x302216, floorB: 0x241910, wall: 0x61452d, trim: 0xf97316 },
+  { name: "آزمایشگاه سری زیرو", sky: 0x071412, floorA: 0x14302b, floorB: 0x0e2420, wall: 0x265950, trim: 0x34d399 },
+  { name: "سفارتخانه مرکزی", sky: 0x0f111f, floorA: 0x22273d, floorB: 0x191d2e, wall: 0x424b75, trim: 0xa78bfa }
+];
+
+const TARGET_NAMES = [
+  "ویکتور کروز", "دکتر سالازار", "ژنرال مارکوف", "آرتور پندلتون", "لیدی ایزابلا",
+  "کارلوس مندز", "بوریس ولکوف", "مارکوس استرلینگ", "النا راستووا", "شیخ طارق",
+  "دون سالواتوره", "پروفسور هاوکینز", "سرهنگ رید", "مادام چن", "ایوان دراگو"
+];
+
+const MISSIONS = Array.from({ length: 35 }, (_, idx) => {
+  const num = idx + 1;
+  const theme = THEMES[idx % THEMES.length];
+  return {
+    id: num,
+    title: `عملیات ${num}: ${theme.name}`,
+    theme,
+    targetsCount: num < 6 ? 1 : num < 16 ? 2 : num < 28 ? 3 : 4,
+    guardsCount: Math.min(22, 3 + Math.floor(num * 0.56)),
+    civiliansCount: Math.min(12, 2 + Math.floor(num * 0.3)),
+    lockedDoorsCount: Math.min(5, 1 + Math.floor(num / 6)),
+    weaponTier: num <= 8 ? 'کلت کمری' : num <= 20 ? 'مسلسل SMG' : 'تفنگ تهاجمی سنگین',
+    guardVisionDist: Math.min(22, 11.5 + num * 0.28),
+    guardHp: 65 + num * 4,
+    cols: Math.min(30, 20 + Math.floor(num / 4)),
+    rows: Math.min(24, 16 + Math.floor(num / 5))
+  };
+});
+
+// --- ۴. راه‌اندازی موتور رندر سه‌بعدی Three.js ---
+const container = document.getElementById('gameContainer');
+const scene = new THREE.Scene();
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+container.appendChild(renderer.domElement);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// نورپردازی سینمایی صحنه
+const ambientLight = new THREE.AmbientLight(0xcbd5e1, 0.55);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.45);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+dirLight.position.set(28, 48, 28);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 130;
+const dShadow = 45;
+dirLight.shadow.camera.left = -dShadow;
+dirLight.shadow.camera.right = dShadow;
+dirLight.shadow.camera.top = dShadow;
+dirLight.shadow.camera.bottom = -dShadow;
+scene.add(dirLight);
+
+// --- ۵. ساخت تکسچرهای گرافیکی باکیفیت (کف مرمر شطرنجی و چهره مامور ۲۶ و NPCها) ---
+function createMarbleFloorTexture(colorA, colorB) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const hexA = '#' + colorA.toString(16).padStart(6, '0');
+  const hexB = '#' + colorB.toString(16).padStart(6, '0');
+  ctx.fillStyle = hexA;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(128, 128, 128, 128);
+  ctx.fillStyle = hexB;
+  ctx.fillRect(128, 0, 128, 128);
+  ctx.fillRect(0, 128, 128, 128);
+  // رگه‌های ظریف مرمر و خطوط طلایی کاشی
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 126, 126);
+  ctx.strokeRect(129, 129, 126, 126);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createCharacterFaceTextures(opts) {
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 128;
+  faceCanvas.height = 128;
+  const fctx = faceCanvas.getContext('2d');
+  fctx.fillStyle = opts.skinHex || '#f1c6a7';
+  fctx.fillRect(0, 0, 128, 128);
+
+  if (opts.isAgent26) {
+    // ابروهای اخمو و جدی مامور ۲۶
+    fctx.fillStyle = '#1e293b';
+    fctx.beginPath();
+    fctx.moveTo(20, 42); fctx.lineTo(54, 49); fctx.lineTo(54, 54); fctx.lineTo(20, 47); fctx.fill();
+    fctx.beginPath();
+    fctx.moveTo(108, 42); fctx.lineTo(74, 49); fctx.lineTo(74, 54); fctx.lineTo(108, 47); fctx.fill();
+    // عینک دودی مشکی براق
+    fctx.fillStyle = '#050811';
+    fctx.fillRect(18, 52, 40, 23);
+    fctx.fillRect(70, 52, 40, 23);
+    fctx.fillRect(58, 56, 12, 6);
+    // انعکاس روی شیشه عینک
+    fctx.fillStyle = 'rgba(255,255,255,0.28)';
+    fctx.fillRect(24, 55, 12, 4);
+    fctx.fillRect(76, 55, 12, 4);
+    // خط لب جدی
+    fctx.fillStyle = '#7c4d38';
+    fctx.fillRect(46, 96, 36, 4);
+
+    // بغل سر با خالکوبی معروف 26
+    const sideCanvas = document.createElement('canvas');
+    sideCanvas.width = 128;
+    sideCanvas.height = 128;
+    const sctx = sideCanvas.getContext('2d');
+    sctx.fillStyle = '#f1c6a7';
+    sctx.fillRect(0, 0, 128, 128);
+    sctx.fillStyle = '#050811';
+    sctx.fillRect(0, 56, 86, 6);
+    sctx.fillStyle = '#0f172a';
+    sctx.font = '900 34px sans-serif';
+    sctx.fillText('26', 62, 46);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c6a7, roughness: 0.55 });
+    const faceMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(faceCanvas), roughness: 0.45 });
+    const sideMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(sideCanvas), roughness: 0.55 });
+    return [sideMat, sideMat, skinMat, skinMat, faceMat, skinMat];
+  } else {
+    // چهره NPCها (چشم‌ها، ابرو، سبیل/ریش برای خلافکارها)
+    fctx.fillStyle = '#0f172a';
+    fctx.fillRect(30, 54, 14, 14);
+    fctx.fillRect(84, 54, 14, 14);
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(33, 56, 5, 5);
+    fctx.fillRect(87, 56, 5, 5);
+
+    if (opts.role === 'target') {
+      // سبیل و ریش پروفسوری خلافکار
+      fctx.fillStyle = '#1e293b';
+      fctx.fillRect(42, 86, 44, 6);
+      fctx.fillRect(50, 98, 28, 14);
+      // ابروهای خشن
+      fctx.fillRect(24, 44, 24, 5);
+      fctx.fillRect(80, 44, 24, 5);
+    } else if (opts.role === 'guard') {
+      // عینک تاکتیکی نگهبان
+      fctx.fillStyle = '#1e3a8a';
+      fctx.fillRect(22, 52, 84, 18);
+      fctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      fctx.fillRect(26, 55, 76, 10);
+      fctx.fillStyle = '#7c4d38';
+      fctx.fillRect(48, 95, 32, 4);
+    } else {
+      // لبخند شهروند عادی
+      fctx.fillStyle = '#9a3412';
+      fctx.fillRect(48, 92, 32, 5);
+    }
+    const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinHex || 0xf1c6a7, roughness: 0.6 });
+    const faceMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(faceCanvas), roughness: 0.55 });
+    return [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat];
+  }
+}
+
+const agent26HeadMats = createCharacterFaceTextures({ isAgent26: true });
+
+// ساخت آیکون شناور بالای سر دشمنان (? و !)
+function createFloatingStatusSprite(symbol, bgColor) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bgColor;
+  ctx.beginPath();
+  ctx.arc(32, 32, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, 32, 34);
+  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.75, 0.75, 1);
+  sprite.position.set(0, 2.75, 0);
+  sprite.visible = false;
+  return sprite;
+}
+
+/**
+ * تابع ساخت کاراکتر سه‌بعدی پرجزئیات (مامور ۲۶، خلافکار، نگهبان تاکتیکی، شهروند)
+ */
+function buildCharacterMesh(opts) {
+  const root = new THREE.Group();
+
+  const suitMat = new THREE.MeshStandardMaterial({ color: opts.suitColor, roughness: 0.5, metalness: 0.08 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pantsColor || opts.suitColor, roughness: 0.55 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: opts.isAgent26 ? 0x090d16 : 0xf1c6a7, roughness: 0.45 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x050811, roughness: 0.35, metalness: 0.2 });
+  const tieMat = new THREE.MeshStandardMaterial({ color: opts.tieColor || 0xeab308, roughness: 0.35, metalness: 0.15 });
+
+  // پاها با کفش‌های واکس‌زده
+  const legGeo = new THREE.BoxGeometry(0.36, 0.86, 0.38);
+  const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+  leftLeg.position.set(-0.2, 0.43, 0);
+  leftLeg.castShadow = true;
+  const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+  rightLeg.position.set(0.2, 0.43, 0);
+  rightLeg.castShadow = true;
+
+  const shoeGeo = new THREE.BoxGeometry(0.39, 0.19, 0.5);
+  const leftShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  leftShoe.position.set(0, -0.35, 0.05);
+  leftLeg.add(leftShoe);
+  const rightShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  rightShoe.position.set(0, -0.35, 0.05);
+  rightLeg.add(rightShoe);
+
+  root.add(leftLeg, rightLeg);
+
+  // بالاتنه (کت‌وشلوار یا جلیقه تاکتیکی)
+  const torsoGroup = new THREE.Group();
+  torsoGroup.position.set(0, 1.34, 0);
+  const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.96, 0.48), suitMat);
+  torsoMesh.castShadow = true;
+  torsoGroup.add(torsoMesh);
+
+  // پیراهن سفید، یقه کت و کراوات زرد
+  if (opts.hasTie) {
+    const shirtMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.86, 0.04), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    shirtMesh.position.set(0, 0.03, 0.23);
+    torsoGroup.add(shirtMesh);
+
+    const tieMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.66, 0.05), tieMat);
+    tieMesh.position.set(0, 0.05, 0.245);
+    torsoGroup.add(tieMesh);
+
+    // دکمه‌های کت
+    const btnMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), btnMat);
+    b1.rotation.x = Math.PI / 2;
+    b1.position.set(0, -0.1, 0.25);
+    torsoGroup.add(b1);
+  }
+
+  // جلیقه ضدگلوله و کمربند تاکتیکی برای نگهبان‌ها
+  if (opts.role === 'guard') {
+    const vest = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.72, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 })
+    );
+    vest.position.set(0, 0.06, 0);
+    torsoGroup.add(vest);
+
+    const belt = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.14, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4 })
+    );
+    belt.position.set(0, -0.38, 0);
+    torsoGroup.add(belt);
+  }
+
+  // زنجیر طلا برای رئیس خلافکارها
+  if (opts.role === 'target') {
+    const chain = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.025, 8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2 })
+    );
+    chain.position.set(0, 0.34, 0.24);
+    torsoGroup.add(chain);
+  }
+
+  // سر و چهره شخصیت
+  const headGeo = new THREE.BoxGeometry(0.66, 0.66, 0.66);
+  const headMats = opts.isAgent26 ? agent26HeadMats : createCharacterFaceTextures(opts);
+  const headMesh = new THREE.Mesh(headGeo, headMats);
+  headMesh.position.set(0, 0.85, 0);
+  headMesh.castShadow = true;
+  torsoGroup.add(headMesh);
+
+  // کلاه یا مدل موی اختصاصی برای NPCها
+  if (!opts.isAgent26) {
+    if (opts.role === 'guard') {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.74), new THREE.MeshStandardMaterial({ color: 0x090d16 }));
+      cap.position.set(0, 0.35, 0.04);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.25), new THREE.MeshStandardMaterial({ color: 0x050811 }));
+      visor.position.set(0, 0.26, 0.42);
+      headMesh.add(cap, visor);
+    } else if (opts.role === 'target') {
+      // کلاه فدورای مافیایی
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+      brim.position.set(0, 0.34, 0);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.26, 16), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+      crown.position.set(0, 0.47, 0);
+      const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+      ribbon.position.set(0, 0.38, 0);
+      headMesh.add(brim, crown, ribbon);
+    } else {
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.69, 0.22, 0.69), new THREE.MeshStandardMaterial({ color: opts.hairColor || 0x1e293b }));
+      hair.position.set(0, 0.33, -0.02);
+      headMesh.add(hair);
+    }
+  }
+
+  // بازوها و دستکش‌های مشکی
+  const armGeo = new THREE.BoxGeometry(0.32, 0.86, 0.34);
+  const leftArm = new THREE.Mesh(armGeo, suitMat);
+  leftArm.position.set(-0.61, 0.02, 0);
+  leftArm.castShadow = true;
+  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.22, 0.35), gloveMat);
+  leftHand.position.set(0, -0.35, 0);
+  leftArm.add(leftHand);
+
+  const rightArm = new THREE.Mesh(armGeo, suitMat);
+  rightArm.position.set(0.61, 0.02, 0);
+  rightArm.castShadow = true;
+  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.22, 0.35), gloveMat);
+  rightHand.position.set(0, -0.35, 0);
+  rightArm.add(rightHand);
+
+  torsoGroup.add(leftArm, rightArm);
+
+  // سلاح سه‌بعدی (اسنایپ صداخفه‌کن‌دار با لیزر برای مامور ۲۶)
+  let laserLine = null;
+  let visionCone = null;
+  if (opts.hasGun) {
+    const gunGroup = new THREE.Group();
+    gunGroup.position.set(0.35, -0.04, 0.56);
+
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 1.28), gunMat);
+    gunGroup.add(body);
+
+    if (opts.isSniper) {
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.48, 14), gunMat);
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0, 0.145, 0.05);
+      gunGroup.add(scope);
+
+      const silencer = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.052, 0.58, 14),
+        new THREE.MeshStandardMaterial({ color: 0x050811, metalness: 0.9, roughness: 0.18 })
+      );
+      silencer.rotation.x = Math.PI / 2;
+      silencer.position.set(0, 0.02, 0.9);
+      gunGroup.add(silencer);
+
+      const laserGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0.02, 1.18),
+        new THREE.Vector3(0, 0.02, 24)
+      ]);
+      const laserMat = new THREE.LineBasicMaterial({ color: 0xff1e1e, transparent: true, opacity: 0.72 });
+      laserLine = new THREE.Line(laserGeo, laserMat);
+      gunGroup.add(laserLine);
+    }
+
+    rightArm.rotation.x = -Math.PI / 2.3;
+    leftArm.rotation.x = -Math.PI / 2.5;
+    leftArm.rotation.y = -0.35;
+    torsoGroup.add(gunGroup);
+  }
+
+  // مخروط دید چراغ‌قوه روی زمین برای نگهبان‌ها
+  if (opts.role === 'guard') {
+    const coneGeo = new THREE.CircleGeometry(6.5, 24, Math.PI / 2 - 0.55, 1.1);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    visionCone = new THREE.Mesh(coneGeo, coneMat);
+    visionCone.rotation.x = -Math.PI / 2;
+    visionCone.position.set(0, 0.04, 0);
+    root.add(visionCone);
+  }
+
+  // آیکون‌های هشدار بالای سر (? و !)
+  const questionSprite = createFloatingStatusSprite('?', '#f59e0b');
+  const alertSprite = createFloatingStatusSprite('!', '#ef4444');
+  root.add(questionSprite, alertSprite);
+
+  root.add(torsoGroup);
+
+  return {
+    root,
+    torsoGroup,
+    torsoMesh,
+    leftLeg,
+    rightLeg,
+    leftArm,
+    rightArm,
+    laserLine,
+    visionCone,
+    questionSprite,
+    alertSprite,
+    suitMat,
+    pantsMat
+  };
+}
+
+// --- ۶. متغیرهای وضعیت بازی ---
+const TILE = 2.6;
+let unlockedMission = parseInt(localStorage.getItem('agent26_ultra_unlocked') || '1', 10);
+let currentMissionIdx = 0;
+let gameState = 'MENU'; // MENU, PLAYING, INVENTORY, LOCKPICK, ENDED
+let instinctActive = false;
+let alertsTriggered = 0;
+
+let worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+let mapGrid = [];
+let doors = [];
+let npcs = [];
+let bullets = [];
+let coins = [];
+let smokeClouds = [];
+
+const player = {
+  x: 4,
+  z: 4,
+  yaw: 0,
+  cameraYaw: 0,
+  hp: 100,
+  maxHp: 100,
+  speed: 6.3,
+  crouching: false,
+  hidden: false,
+  scoping: false,
+  disguise: 'agent26',
+  disguiseName: 'کت سفید ۲۶',
+  reloading: false,
+  reloadTimer: 0,
+  shootCooldown: 0,
+  walkAnim: 0,
+  suspicion: 0,
+  rig: null
+};
+
+const keys = {};
+const moveStick = { x: 0, y: 0 };
+let isDraggingCamera = false;
+let lastPointerX = 0;
+
+let lockpickState = {
+  door: null,
+  pinsTotal: 3,
+  pinsSolved: 0,
+  needlePos: 0,
+  needleDir: 1,
+  speed: 105,
+  sweetStart: 38,
+  sweetWidth: 22
+};
+
+// --- ۷. ساخت نقشه سه‌بعدی با جزئیات معماری لوکس ---
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function loadMission(missionIdx) {
+  currentMissionIdx = missionIdx;
+  const m = MISSIONS[missionIdx];
+  const rand = seededRandom(m.id * 7919 + 42);
+
+  // ریست مهمات و تجهیزات برای هر ماموریت
+  inventoryState.sniperAmmo = inventoryState.sniperMax;
+  inventoryState.pistolAmmo = inventoryState.pistolMax;
+  inventoryState.coins = 4;
+  inventoryState.smokes = 2;
+  inventoryState.medkits = 2;
+
+  scene.remove(worldGroup);
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  scene.background = new THREE.Color(m.theme.sky);
+  scene.fog = new THREE.FogExp2(m.theme.sky, 0.012);
+
+  const cols = m.cols;
+  const rows = m.rows;
+  mapGrid = Array.from({ length: rows }, () => Array(cols).fill(0));
+  doors = [];
+  npcs = [];
+  bullets = [];
+  coins = [];
+  smokeClouds = [];
+  alertsTriggered = 0;
+  instinctActive = false;
+  document.getElementById('btnInstinct').classList.remove('active');
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+        mapGrid[r][c] = 1;
+      }
+    }
+  }
+
+  const divCols = [Math.floor(cols * 0.36), Math.floor(cols * 0.68)];
+  const divRows = [Math.floor(rows * 0.46), Math.floor(rows * 0.74)];
+
+  divCols.forEach((dc, idx) => {
+    for (let r = 1; r < rows - 1; r++) mapGrid[r][dc] = 1;
+    const d1 = 3 + Math.floor(rand() * (divRows[0] - 4));
+    const d2 = divRows[0] + 2 + Math.floor(rand() * (rows - divRows[0] - 4));
+    [d1, d2].forEach((dr, dIdx) => {
+      if (dr > 1 && dr < rows - 2) {
+        mapGrid[dr][dc] = 0;
+        const locked = doors.filter(d => d.locked).length < m.lockedDoorsCount && (idx === 1 || dIdx === 1);
+        doors.push({
+          c: dc, r: dr,
+          x: dc * TILE + TILE / 2,
+          z: dr * TILE + TILE / 2,
+          horizontal: false,
+          locked,
+          open: !locked,
+          pins: Math.min(5, 2 + Math.floor(m.id / 8)),
+          mesh: null
+        });
+      }
+    });
+  });
+
+  divRows.forEach((dr, idx) => {
+    for (let c = 1; c < cols - 1; c++) {
+      if (mapGrid[dr][c] === 0) mapGrid[dr][c] = 1;
+    }
+    const d1 = 3 + Math.floor(rand() * (divCols[0] - 4));
+    const d2 = divCols[1] + 2 + Math.floor(rand() * (cols - divCols[1] - 4));
+    [d1, d2].forEach(dc => {
+      if (dc > 1 && dc < cols - 2) {
+        mapGrid[dr][dc] = 0;
+        const locked = doors.filter(d => d.locked).length < m.lockedDoorsCount && idx === 0;
+        doors.push({
+          c: dc, r: dr,
+          x: dc * TILE + TILE / 2,
+          z: dr * TILE + TILE / 2,
+          horizontal: true,
+          locked,
+          open: !locked,
+          pins: Math.min(5, 2 + Math.floor(m.id / 8)),
+          mesh: null
+        });
+      }
+    });
+  });
+
+  for (let r = 2; r < rows - 2; r++) {
+    for (let c = 2; c < cols - 2; c++) {
+      if (mapGrid[r][c] !== 0) continue;
+      if (r < 4 && c < 4) continue;
+      if (doors.some(d => Math.abs(d.c - c) <= 1 && Math.abs(d.r - r) <= 1)) continue;
+      const roll = rand();
+      if (roll < 0.055) mapGrid[r][c] = 2;
+      else if (roll < 0.115) mapGrid[r][c] = 3;
+    }
+  }
+
+  // کف مرمر شطرنجی براق
+  const floorTex = createMarbleFloorTexture(m.theme.floorA, m.theme.floorB);
+  floorTex.repeat.set(cols / 2, rows / 2);
+  const floorGeo = new THREE.PlaneGeometry(cols * TILE, rows * TILE);
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.45, metalness: 0.15 });
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.position.set((cols * TILE) / 2, 0, (rows * TILE) / 2);
+  floorMesh.receiveShadow = true;
+  worldGroup.add(floorMesh);
+
+  // دیوارها با قرنیز طلایی، جعبه‌های چوبی و بوته‌های مخفی‌کاری پرجزئیات
+  const wallGeo = new THREE.BoxGeometry(TILE, 3.3, TILE);
+  const wallMat = new THREE.MeshStandardMaterial({ color: m.theme.wall, roughness: 0.65, metalness: 0.1 });
+  const trimGeo = new THREE.BoxGeometry(TILE + 0.05, 0.18, TILE + 0.05);
+  const trimMat = new THREE.MeshStandardMaterial({ color: m.theme.trim, metalness: 0.7, roughness: 0.25 });
+
+  const crateGeo = new THREE.BoxGeometry(TILE * 0.72, 1.15, TILE * 0.72);
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+  const bushGeo = new THREE.DodecahedronGeometry(TILE * 0.46, 1);
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.85, transparent: true, opacity: 0.88 });
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
